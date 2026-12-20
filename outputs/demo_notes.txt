@@ -1,0 +1,3 @@
+ui_pair.jpg / scores.jpg: frames from the course recording 861c0b91...raw.mp4 (samples at 22.000s and 48.633s of the 1920x1080 clip; the browser was captured at 2x, so the left half is a 960x1080 double-resolution screen).
+demo_scores.png: regenerated with matplotlib from the ten scores shown in the slides (text query 'a panda', image query = panda photo); highest bar per direction in red.
+The scores themselves are outputs of the pretrained OpenCLIP checkpoint used in the course; they are NOT reproduced by any code in this repository.

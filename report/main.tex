@@ -1,0 +1,261 @@
+% ============================================================
+%  深圳大学实验报告模板（SZU Experiment Report Template）
+%  Project 4 · Multimodal retrieval
+%  编译：XeLaTeX（模板使用 fontspec + xeCJK）
+% ============================================================
+
+\documentclass[a4paper,12pt]{article}
+
+% ----------------------------
+% 中文与字体支持
+% ----------------------------
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK SC}
+
+% ----------------------------
+% 页面设置与常用宏包
+% ----------------------------
+\usepackage{geometry}
+\geometry{left=1in, right=1in, top=1in, bottom=1in}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,arrows.meta}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\captionsetup{font=footnotesize, labelfont=bf, skip=3pt}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{6pt}{3pt}
+\setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+
+\definecolor{kw}{HTML}{0B5394}
+\definecolor{cm}{HTML}{6A737D}
+\definecolor{st}{HTML}{A31515}
+\definecolor{bgcol}{HTML}{F7F8FA}
+\lstdefinestyle{py}{
+  language=Python,
+  basicstyle=\ttfamily\tiny,
+  keywordstyle=\color{kw}\bfseries,
+  commentstyle=\color{cm}\itshape,
+  stringstyle=\color{st},
+  backgroundcolor=\color{bgcol},
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=4pt,
+  frame=leftline, framesep=4pt, rulecolor=\color{kw},
+  breaklines=true, showstringspaces=false,
+  xleftmargin=10pt, aboveskip=5pt, belowskip=4pt, lineskip=-1pt,
+}
+\lstset{style=py}
+
+\setlength{\parskip}{0.15em}
+
+% ============================================================
+\begin{document}
+
+% ---------------------------------------------------------- 封面
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    \Huge{\textbf{深 \ 圳 \ 大 \ 学 \ 实 \ 验 \ 报 \ 告}}\\[1.5cm]
+
+    {\Large\textbf{课程名称}\quad\underline{\makebox[8cm][c]{Python程序设计}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{项目名称}}
+\underline{\makebox[10.6cm][c]{\normalsize Project 4 · 多模态图文检索（CLIP）}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{学 \quad \quad 院}}
+\underline{\makebox[10.6cm][c]{人工智能学院}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{专 \quad \quad 业}}
+\underline{\makebox[10.6cm][c]{人工智能}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{指导教师}}
+\underline{\makebox[10.6cm][c]{樊超}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{报 \quad 告 \quad 人}}
+\underline{\makebox[3cm][c]{司徒瑞龙}}
+\hspace{0.5cm}
+\textbf{学号}
+\underline{\makebox[3cm][c]{2025044006}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{实验时间}}
+\underline{\makebox[10.6cm][c]{2026 年 12 月 20 日}}}\\[0.5cm]
+{\Large
+\noindent\makebox[3.2cm][l]{\textbf{提交时间}}
+\underline{\makebox[10.6cm][c]{2026 年 12 月 20 日}}}\\[1.5cm]
+
+    \vfill
+    \Large{\textbf{教务处制}}
+\end{titlepage}
+
+\newpage
+
+% ---------------------------------------------------------- 正文
+\section{Objectives}
+
+Project 4 trains a small CLIP-style model that puts a photo and its caption
+into one 512-dimensional space, and serves a small search application on top
+of it: type ``a panda'' to get the photo, upload a photo to get the caption.
+The report covers the three steps on every query -- encode the query, score
+each stored row, return the top matches -- and the code that stores a row,
+guards the submission and serves the page.
+
+\section{Overview}
+
+\noindent\textbf{Spot 1: one row, four fields.} A row is built once per
+photo--caption pair and never recomputed for a query:
+\begin{lstlisting}
+row = {"img": img, "text": text}
+row["img_feature"] = model.encode_image(img)[0]
+row["text_feature"] = model.encode_text(text)[0]
+db.append(row)
+\end{lstlisting}
+The two paths keep the original media for display and the 512-number features
+for matching (Figure~\ref{fig:flow}).
+
+\noindent\textbf{Spot 2: the same three steps in both directions.} A text
+query is encoded with \texttt{text\_encoder} and compared with every row's
+\texttt{img\_feature}; an image query is encoded with \texttt{image\_encoder}
+and compared with every row's \texttt{text\_feature}. The score is the dot
+product $q\cdot f$, a cosine similarity because the features are normalised,
+and the returned value is a ranked list of row indices.
+
+\noindent\textbf{Spot 3: the page is only a viewer.} The web layer keeps the
+upload box, adds the text box, and draws a screenshot of the database and the
+charts; it does no matching itself. Submission is graded not on the page but
+on the repository: README, comments, GitHub link.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figs/ui_pair.jpg}
+    \caption{The same page in two modes. Left: a text query
+    (``a dog playing on the beach'', 8.99\,s, 20\,000 candidate photos and
+    100\,000 captions) returning five captions. Right: an uploaded photo
+    returning five captions. Scores are cosine similarity, not confidence.}
+    \label{fig:flow}
+\end{figure}
+
+\section{Implementations}
+
+\noindent\textbf{Task \#1: encode both sides.} \texttt{image\_encoder.py}
+from Project~1 is reused unchanged; a text encoder of the same shape is
+added, and both load the paired weights in \texttt{openclip.npz}. They were
+trained together, which is what makes $q\cdot f$ meaningful across the two
+modalities at all.
+
+\noindent\textbf{Task \#2: store a row.} One JSON record per pair, with the
+photo path, the caption text and two \texttt{.npz} arrays in the same row
+order. Nothing is recomputed at query time.
+
+\noindent\textbf{Task \#3: rank.} One matmul, one sort, then index the top
+$k$ back into the original media:
+\begin{lstlisting}
+query_feature = model.encode_text(text_query)[0]
+scores = [query_feature @ row["img_feature"] for row in db]
+top = model.rank(scores)[:3]     # [7, 4, 6]
+photos = [db[i]["img"] for i in top]
+\end{lstlisting}
+
+\noindent\textbf{Task \#4: the web page.} FastAPI + Uvicorn with a native
+upload tab and a text tab. Notes are in \texttt{README.md}; the two READMEs
+are the first thing a grader opens.
+
+\section{Results}
+
+On the ten demo rows the two directions agree on the winner and disagree on
+the margin (Figure~\ref{fig:scores}). With the query ``a panda'' the encoding
+of Row~08 scores 0.713 against 0.552 for the runner-up, Row~05; with the
+panda photo as the query, Row~08's own caption scores 0.812 against 0.587
+for Row~02. Row~08 is \texttt{db[7]} because ranks are zero-based.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figs/scores.jpg}
+    \caption{Match scores on the ten demo rows. Left: text query
+    ``a panda'' against every row's image feature. Right: the panda photo
+    against every row's caption. Red is the best row in each direction.}
+    \label{fig:scores}
+\end{figure}
+
+At scale the scores compress: a query returns the top five at 0.57--0.63
+from 20\,000 photos, and the caption cards carry no confidence claim.
+The page also accepts a new photo without adding it to the gallery, so an
+unseen image is still scored against the stored captions.
+
+\section{Discussion}
+
+What the numbers mean. A cosine followed by a softmax is not a probability of
+being right; the score only orders rows. Two rows with 0.55 and 0.57 can both
+be wrong, and on ten rows a 0.713 winner is convincing only relative to the
+other nine.
+
+What the page cannot fix. A query embedded by one encoder and compared with
+each row is fine, but the demo gallery is tiny and hand-picked, so task
+accuracy falls quickly as the gallery grows -- 0.57--0.63 at 20\,000
+candidates. The model is a small, fixed checkpoint; no fine-tuning and no
+reranking stage. A better version would add a cross-encoder reranker, cache
+the encoded query, and add an index (e.g.\ IVF or HNSW) instead of a linear
+matmul over every row.
+
+Code and figures are at \texttt{github.com/\allowbreak
+John-doctor/\allowbreak project4}; the report source is
+\texttt{report/main.tex} in the same repository, compiled on Overleaf with
+XeLaTeX after copying \texttt{outputs/} into \texttt{figs/}.
+
+\newpage
+
+% ---------------------------------------------------------- 批阅页
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[thick]
+    ($(current page.north west)+(2cm,-3cm)$)
+    rectangle
+    ($(current page.south east)+(-2cm,3.5cm)$);
+\end{tikzpicture}
+
+\vspace{1cm}
+
+\noindent \textbf{指导教师批阅意见：}
+\vspace{6cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent \textbf{成绩评定：}
+\vspace{2cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent
+\hfill
+\textbf{指导教师签字：}\quad\quad\quad\quad\quad\\[0.5cm]
+
+\hfill
+\textbf{年}\quad\quad
+\textbf{月}\quad\quad
+\textbf{日}\quad
+
+\vspace{1cm}
+
+\noindent \textbf{备注：}
+
+\begin{tikzpicture}[remember picture, overlay]
+  \node[
+    anchor=north west,
+    inner sep=0pt,
+    text width=\dimexpr\paperwidth-4cm\relax
+  ] at ($(current page.south west)+(2cm,3.1cm)$) {
+    \begin{minipage}{\dimexpr\paperwidth-4cm\relax}
+      \small
+      \noindent
+      \textbf{注：}\;1、报告内的项目或内容设置，可根据实际情况加以调整和补充。\\[0.2cm]
+      \phantom{\textbf{注：}\;}2、教师批改学生实验报告时间应在学生提交实验报告时间后 10 日内。
+    \end{minipage}
+  };
+\end{tikzpicture}
+
+\end{document}
