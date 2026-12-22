@@ -33,7 +33,7 @@ Row 08 = `db[7]`（下标从 0 数）。分数是余弦相似度（两个单位�
 ├── preprocess_text.py    # 原版 CLIP BPE（49,408 词表，SOT/EOT，定长 77）
 ├── test.py               # 课程入口：--check / --text / --image / --interactive / --output
 ├── demo_data/            # 10 组图片 + caption/headline（cases.json, data.csv, reference.npz, images/）
-├── screenshots/          # 页面截图：home / text_a_panda / image_panda
+├── screenshots/          # 页面截图：home / text_a_panda / image_panda / mobile
 ├── outputs/              # 报告里的图（ui_pair.jpg, scores.jpg, demo_scores.png）
 ├── report/               # 报告源文件 main.tex + figs/（Overleaf，XeLaTeX）
 ├── report.pdf            # 4 页报告

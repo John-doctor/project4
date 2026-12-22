@@ -44,30 +44,40 @@ def state():
 def score_chart(scores, top):
     """One bar per gallery row; the returned hits are drawn in red. Returns PNG bytes."""
     scores = np.asarray(scores, dtype=float)
-    top = set(int(i) for i in top)
+    top = [int(i) for i in top]
+    top_set = set(top)
     x = np.arange(1, len(scores) + 1)
-    colors = ['#e5484d' if i in top else '#334155' for i in range(len(scores))]
 
-    fig, ax = plt.subplots(figsize=(9.2, 2.5), dpi=130)
-    fig.patch.set_facecolor('#11161d')
-    ax.set_facecolor('#11161d')
-    bars = ax.bar(x, scores, color=colors, width=0.66, zorder=3)
+    fig, ax = plt.subplots(figsize=(9.6, 2.35), dpi=150)
+    fig.patch.set_facecolor('#101622')
+    ax.set_facecolor('#101622')
+
+    # soft spotlight behind the winner
+    best = max(range(len(scores)), key=lambda i: scores[i])
+    ax.bar(x[best], scores[best] + 0.04, width=0.94, color='#ff5a60', alpha=0.10, zorder=1)
+
+    colors = ['#ff5a60' if i in top_set else '#2f4259' for i in range(len(scores))]
+    bars = ax.bar(x, scores, color=colors, width=0.62, zorder=3)
     for bar, value, i in zip(bars, scores, range(len(scores))):
-        if i in top:
-            ax.text(bar.get_x() + bar.get_width() / 2, value + 0.012, f'{value:.3f}',
-                    ha='center', va='bottom', color='#ffb3b5', fontsize=8.5)
+        is_top = i in top_set
+        ax.text(bar.get_x() + bar.get_width() / 2, value + 0.014, f'{value:.3f}',
+                ha='center', va='bottom', fontsize=8.2,
+                color='#ffe1e2' if is_top else '#6f86a0',
+                fontweight='bold' if i == best else 'normal')
+
     ax.set_xticks(x)
-    ax.set_xticklabels([f'Row {i:02d}' for i in x], color='#9fb0c0', fontsize=8.5)
-    ax.tick_params(axis='y', colors='#6b7c8f', labelsize=8)
-    ax.set_ylabel('cosine score', color='#9fb0c0', fontsize=9)
-    ax.grid(axis='y', color='#243040', linewidth=0.6, zorder=0)
+    ax.set_xticklabels([f'Row {i:02d}' for i in x], color='#93a7bd', fontsize=8.6)
+    ax.tick_params(axis='both', length=0)
+    ax.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8])
+    ax.set_yticklabels(['0', '0.2', '0.4', '0.6', '0.8'], color='#5d7390', fontsize=8.2)
+    ax.grid(axis='y', color='#1d2a3c', linewidth=0.7, zorder=0)
     ax.set_axisbelow(True)
-    for side in ('top', 'right'):
+    for side in ('top', 'right', 'left'):
         ax.spines[side].set_visible(False)
-    for side in ('left', 'bottom'):
-        ax.spines[side].set_color('#2a323d')
-    ax.set_ylim(min(0.0, float(scores.min()) - 0.05), float(scores.max()) + 0.09)
-    fig.tight_layout()
+    ax.spines['bottom'].set_color('#26374d')
+    ax.set_ylim(min(0.0, float(scores.min()) - 0.04), float(scores.max()) + 0.10)
+    ax.set_ylabel('cosine score', color='#5d7390', fontsize=8.8, labelpad=8)
+    fig.tight_layout(pad=0.6)
     buf = io.BytesIO()
     fig.savefig(buf, format='png', facecolor=fig.get_facecolor())
     plt.close(fig)
