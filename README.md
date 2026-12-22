@@ -1,100 +1,82 @@
 # Project 4 · 多模态图文检索（CLIP）
 
-Report, assets and the shared image tower for the multi-modal text/image
-retrieval project. The model puts a photo and a caption into one 512-dimensional
-space; the demo page encodes a text query with the text encoder and compares it
-with every stored row's image feature (and the reverse for an image query).
-Score = dot product of two unit vectors.
+Final project：一个本地跑的小网站 —— **输入英文找照片，上传照片找说明文字**。
+后端用 NumPy 实现 OpenCLIP ViT-B-32 的图像塔和文本塔（课程微调权重 `openclip.npz`），
+网页是 FastAPI + 原生 HTML/JS，分数柱状图用 Matplotlib。
 
-The image encoder here (`image_encoder.py`, `helpers.py`, `preprocess_image.py`,
-`runtime.py`, `config.json`) is the Project 1 implementation reused unchanged.
-The text encoder, the `openclip.npz` weights and the demo page were part of
-the course starter package and are **not** in this repository (see *What is not
-here* below).
+![文字查询 a panda](screenshots/text_a_panda.png)
 
-## Layout
+## 结果（与课件数字逐项对上）
+
+| 查询 | Top-1 | Top-2 | Top-3 | 10 行全部分数 |
+| --- | --- | --- | --- | --- |
+| 文字 `a panda` | Row 08 · 0.713 | Row 05 · 0.552 | Row 07 · 0.542 | 0.498 0.536 0.526 0.521 0.552 0.439 0.542 0.713 0.491 0.540 |
+| 图片：熊猫照 | Row 08 · 0.812 | Row 02 · 0.587 | Row 10 · 0.582 | 0.554 0.587 0.539 0.513 0.533 0.495 0.516 0.812 0.548 0.582 |
+
+Row 08 = `db[7]`（下标从 0 数）。分数是余弦相似度（两个单位向量的点积），不是概率。
+
+`python -B test.py --check` 输出：
+`image/text embeddings agree with teacher FP32 reference` ·
+`symmetric CLIP loss = 1.2921941561216954e-05` · 10/10 curated examples PASS。
+
+## 目录
 
 ```
-project4/
-├── report/                 # XeLaTeX report (SZU template)
-│   ├── main.tex
-│   └── figs/               # ui_pair.jpg, scores.jpg (copied from outputs/)
-├── report.pdf              # 4 pages, compiled on Overleaf (XeLaTeX)
-├── outputs/
-│   ├── ui_pair.jpg         # two-frame screenshot: text query + image query
-│   ├── scores.jpg          # the 10-row score lists from the slides
-│   ├── demo_scores.png     # regenerated bar chart of the same ten scores
-│   └── demo_notes.txt      # where each figure comes from
-├── assets/
-│   ├── images/             # image_01..10.jpg (Project 1 assets)
-│   ├── images.json         # id / path / sha256 / source_url
-│   ├── manifest.json
-│   └── gallery/            # frames from the course recording (ui states)
-├── image_encoder.py        # Project 1 image tower (reused)
-├── helpers.py              # LayerNorm, GELU, softmax, causal_mask, unit_vector
-├── preprocess_image.py     # resize/crop 224, mean/std normalize
-├── runtime.py              # read_json / load_weights / image_records
-├── config.json             # OpenCLIP ViT-B-32 geometry (width 768, 12 layers)
-└── requirements.txt
+├── web_app.py            # FastAPI：/ 、/api/text 、/api/image 、/api/image_index 、/demo/image/{i}
+├── web/index.html        # 页面：两个表单 + Top-5 卡片 + 分数柱状图 + 图库条
+├── serve.py              # python serve.py -> http://127.0.0.1:8000
+├── clip.py               # CLIP：encode_image / encode_text / similarity / contrastive_loss / rank
+├── image_encoder.py      # 图像塔（Project 1，TODO-01..06）
+├── text_encoder.py       # 文本塔（TODO-07：因果 Transformer + EOT 池化 + 投影 + 归一化）
+├── helpers.py            # LayerNorm / GELU / softmax / causal_mask / unit_vector
+├── preprocess_image.py   # 短边 bicubic 缩 224 + 中心裁 224 + mean/std 归一化
+├── preprocess_text.py    # 原版 CLIP BPE（49,408 词表，SOT/EOT，定长 77）
+├── test.py               # 课程入口：--check / --text / --image / --interactive / --output
+├── demo_data/            # 10 组图片 + caption/headline（cases.json, data.csv, reference.npz, images/）
+├── screenshots/          # 页面截图：home / text_a_panda / image_panda
+├── outputs/              # 报告里的图（ui_pair.jpg, scores.jpg, demo_scores.png）
+├── report/               # 报告源文件 main.tex + figs/（Overleaf，XeLaTeX）
+├── report.pdf            # 4 页报告
+├── requirements.txt      # numpy, Pillow==10.4.0, fastapi, uvicorn, python-multipart, matplotlib
+└── web_requirements.txt  # 课程给的网页依赖
 ```
 
-## Reproduce
+## 运行
 
 ```bash
-python -m pip install -r requirements.txt
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+python serve.py                  # 打开 http://127.0.0.1:8000
 ```
 
-* **Figures** – `outputs/ui_pair.jpg` and `outputs/scores.jpg` are frames of
-  the course recording; `outputs/demo_scores.png` is redrawn with matplotlib
-  from the ten numbers in the slides (not run by any script in this repo, it
-  is a static artefact).
-* **Report** – upload `report/main.tex` and `report/figs/` to
-  Overleaf, compiler **XeLaTeX** (the template uses `xeCJK`; fonts Noto Serif
-  CJK SC). Copy `outputs/ui_pair.jpg` and `outputs/scores.jpg` into
-  `report/figs/` first if you rebuild from scratch.
-* **Image tower** – needs `weights/image_encoder.npz` (326 MB, git-ignored):
-  `runtime.load_weights()` reads `config.json` → `weights/image_encoder.npz`.
-  Without that file the scripts import but cannot run forward.
+`openclip.npz`（课程权重，613,030,292 字节）不入库，放到本目录即可；首次请求读入模型并把
+10 张图、10 段文字各编码一次（约 8 秒），之后每次查询约 0.4 秒。
 
-## What the numbers mean
+`Pillow` 必须是 `10.4.0`：新版 bicubic 重采样会让图像嵌入偏离参考值，`test.py --check` 会报错。
 
-From the slides, with `a panda` as the text query and the panda photo as the
-image query, over the ten rows (row 08 = the panda):
+命令行也照旧可用：
 
-| Query | Top score (row 08) | Runner-up | Winner margin |
-| --- | --- | --- | --- |
-| text `a panda` | 0.713 (0.713279) | 0.552 (row 05) | 0.161 |
-| panda photo | 0.812 (0.811886) | 0.587 (row 02) | 0.225 |
+```bash
+.venv\Scripts\python -B test.py --check
+.venv\Scripts\python -B test.py --text "a panda"
+.venv\Scripts\python -B test.py --image demo_data/images/n24_017ea726-ccc3-5ace-840d-11dac408bbea.jpg
+```
 
-Text scores `[0.498265, 0.535833, 0.526447, 0.521437, 0.552321, 0.439296,
-0.541862, 0.713279, 0.490946, 0.539827]`; image scores `[0.553649, 0.586683,
-0.538913, 0.513099, 0.533113, 0.494851, 0.516152, 0.811886, 0.547858,
-0.582044]`. Ranking is `np.argsort(scores)[::-1]`; `model.rank(scores)[:3]`
-returns the top three indices. With 20,000 images accuracy drops to about
-0.57–0.63, which is why the page is a small hand-picked gallery.
+## 它怎么工作
 
-## What is not here (course starter, not redistributed)
+1. **一行 4 个字段**：`img` / `text` / `img_feature` / `text_feature`，启动时算好一次。
+2. **文字查图**：`encode_text(query)` → 与 10 个 `img_feature` 点积 → `rank(scores)[:5]`。
+3. **图片查文**：`encode_image(photo)` → 与 10 个 `text_feature` 点积 → `rank(scores)[:5]`。
+4. **分数图**：Matplotlib 给 10 行各画一根柱子，命中的 5 根标红。
+5. 网页只负责展示；匹配在服务器里由 `query_feature @ feature` 完成。
 
-The starter zip (`project4-学生版.zip`) is not included, so the repository
-carries only what was actually produced and verified:
+## 报告
 
-* `text_encoder.py` – the text tower (token embedding + causal transformer).
-* `main.py` – the FastAPI/Uvicorn page that serves the two search boxes.
-* `openclip.npz` – the paired image/text checkpoint. Only the image half was
-  available (Project 1), and the scores above come from the course checkpoint;
-  they are **not** reproduced by code in this repository.
-* no `test.py` / `check.py` for the text side.
+`report.pdf`（4 页，SZU 模板，指导教师 樊超）；源文件 `report/main.tex` + `report/figs/`，
+Overleaf 选 XeLaTeX 编译。报告里配图 `outputs/ui_pair.jpg`、`outputs/scores.jpg`。
 
-The report describes the full pipeline (encode → score → top-3, one row = four
-fields) as demonstrated in the course recording; the code for the text half
-is the missing piece above.
+## 说明
 
-## Submission notes
-
-* Report: repo-root `report.pdf` (4 pages, SZU template, 指导教师 樊超);
-  source `report/main.tex` + `report/figs/`.
-* Repo: <https://github.com/John-doctor/project4> — figures under `outputs/`,
-  report source under `report/`.
-* AI assistance: the report text, the figure crops and the chart regeneration
-  were prepared with an AI assistant; the image encoder, preprocessing and
-  helper code are from the Project 1 (student) submission.
+- `demo_data/`、`preprocess_text.py`、`test.py`、`openclip.npz` 是课程统一发放的原版文件。
+- `openclip.npz` 因体积大不入库；`reference.npz` 里只有 10 组参考向量，不是权重。
+- 报告文字、网页与文本塔/对比损失（TODO-07..09）的代码在 AI 助手协助下完成，并逐项实跑验证。

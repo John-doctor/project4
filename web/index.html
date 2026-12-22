@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find the photo, find the words</title>
+<style>
+  :root{
+    --bg:#0d1117;--panel:#161b22;--panel2:#1c2430;--line:#2a323d;
+    --fg:#e6edf3;--fg2:#9fb0c0;--fg3:#6b7c8f;
+    --acc:#4ea1ff;--red:#e5484d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;line-height:1.6}
+  main{max-width:1040px;margin:0 auto;padding:34px 24px 70px}
+  header h1{font-size:26px;margin:0 0 4px;letter-spacing:-.2px}
+  header .sub{margin:0;color:var(--fg2);font-size:13.5px}
+  .tag{display:inline-block;font-size:11px;color:#a8d6ff;background:#17263a;border:1px solid #24374f;
+    border-radius:20px;padding:1px 10px;margin-left:8px;vertical-align:2px}
+
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0 6px}
+  @media(max-width:760px){.panels{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .panel label{display:block;font-size:12px;color:var(--fg3);letter-spacing:.6px;margin-bottom:8px}
+  .row{display:flex;gap:8px}
+  input[type=text]{flex:1;background:#0b0f14;border:1px solid var(--line);border-radius:8px;
+    color:var(--fg);padding:9px 11px;font-size:14px;outline:none}
+  input[type=text]:focus{border-color:var(--acc)}
+  input[type=file]{flex:1;color:var(--fg2);font-size:12.5px;padding:6px 0}
+  button{background:var(--acc);color:#06121f;border:0;border-radius:8px;padding:8px 14px;
+    font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+  button:hover{filter:brightness(1.08)}
+  button:disabled{opacity:.5;cursor:default}
+  .hints{margin-top:9px;font-size:12px;color:var(--fg3)}
+  .chip{background:var(--panel2);color:var(--fg2);border:1px solid var(--line);border-radius:14px;
+    padding:2px 10px;font-size:12px;font-weight:400;margin-left:4px}
+  .chip:hover{color:var(--fg);border-color:var(--acc)}
+
+  .status{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:var(--panel);
+    border:1px solid var(--line);color:var(--fg2);font-size:13px}
+  .status.err{color:#ffb4b6;border-color:#5a2a2d}
+
+  h2{font-size:15px;margin:0 0 10px;font-weight:600}
+  h2 .dim{color:var(--fg3);font-weight:400;font-size:12px;margin-left:6px}
+
+  #results{margin-top:22px}
+  .chartWrap{background:#11161d;border:1px solid var(--line);border-radius:12px;padding:8px 6px 2px}
+  .chartWrap img{display:block;width:100%;height:auto;border-radius:8px}
+
+  .hits{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:12px;margin-top:14px}
+  .hit{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    display:flex;flex-direction:column}
+  .hit.first{border-color:#7a2f33;box-shadow:0 0 0 1px #7a2f33 inset}
+  .hit .thumb{position:relative;background:#0b0f14;aspect-ratio:4/3;overflow:hidden}
+  .hit .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .hit .rank{position:absolute;left:8px;top:8px;background:#000a;border-radius:6px;padding:1px 7px;
+    font-size:11.5px;font-weight:700;color:#fff}
+  .hit .score{position:absolute;right:8px;bottom:8px;background:#000a;border-radius:6px;padding:1px 7px;
+    font-size:11.5px;font-variant-numeric:tabular-nums;color:#ffd98a}
+  .hit .meta{padding:8px 10px 10px}
+  .hit .rowno{font-size:11px;color:var(--fg3);letter-spacing:.4px}
+  .hit .cap{font-size:12.5px;color:var(--fg);margin:3px 0 2px;display:-webkit-box;
+    -webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .hit .head{font-size:11.5px;color:var(--fg2);display:-webkit-box;
+    -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .hit a{color:var(--fg3);font-size:11px;text-decoration:none}
+  .hit a:hover{color:var(--acc)}
+
+  .gallery{margin-top:32px}
+  .strip{display:grid;grid-template-columns:repeat(10,1fr);gap:7px}
+  @media(max-width:760px){.strip{grid-template-columns:repeat(5,1fr)}}
+  .thumb-sm{position:relative;border-radius:8px;overflow:hidden;border:1px solid var(--line);
+    cursor:pointer;background:#0b0f14;aspect-ratio:1/1}
+  .thumb-sm img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb-sm span{position:absolute;left:0;right:0;bottom:0;font-size:10px;text-align:center;
+    background:#000b;color:#d6e0ea;padding:1px 0;letter-spacing:.3px}
+  .thumb-sm:hover{border-color:var(--acc)}
+  .foot{margin-top:26px;color:var(--fg3);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Find the photo, find the words<span class="tag">Project 4 · 多模态图文检索</span></h1>
+    <p class="sub">输入一句英文找照片，或上传一张照片找说明文字。分数是余弦相似度，不是概率。</p>
+  </header>
+
+  <section class="panels">
+    <form id="textForm" class="panel" autocomplete="off">
+      <label>文字查图 · encode_text → 跟每行的 img_feature 点积</label>
+      <div class="row">
+        <input id="q" type="text" placeholder="a panda">
+        <button id="textBtn" type="submit">搜索照片</button>
+      </div>
+      <div class="hints">试试：
+        <button type="button" class="chip" data-q="a panda">a panda</button>
+        <button type="button" class="chip" data-q="ice cream">ice cream</button>
+        <button type="button" class="chip" data-q="vintage car">vintage car</button>
+      </div>
+    </form>
+
+    <form id="imageForm" class="panel">
+      <label>图片搜文 · encode_image → 跟每行的 text_feature 点积</label>
+      <div class="row">
+        <input id="file" type="file" accept="image/*">
+        <button id="imageBtn" type="submit">搜索文字</button>
+      </div>
+      <div class="hints">也可以直接点下面的图库图片来搜</div>
+    </form>
+  </section>
+
+  <div id="status" class="status" hidden></div>
+
+  <section id="results" hidden>
+    <h2 id="resultTitle"></h2>
+    <div class="chartWrap"><img id="chart" alt="每一行的匹配分数"></div>
+    <div id="hits" class="hits"></div>
+  </section>
+
+  <section class="gallery">
+    <h2>图库 <span class="dim">10 行 · 一行 = 图片 + 文字 + 两组 512 个数（启动时算好一次）</span></h2>
+    <div id="strip" class="strip"></div>
+  </section>
+
+  <p class="foot">模型：NumPy 实现的 OpenCLIP ViT-B-32（课程微调权重）· 前端只负责展示，匹配在服务器里由
+  <code>query_feature @ feature</code> 完成。点图库缩略图 = 以那张图为查询，做一次「图片搜文」。</p>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const statusEl = $('status'), resultsEl = $('results'), hitsEl = $('hits');
+
+function setStatus(msg, isErr) {
+  if (!msg) { statusEl.hidden = true; return; }
+  statusEl.hidden = false;
+  statusEl.textContent = msg;
+  statusEl.classList.toggle('err', !!isErr);
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+}
+
+function show(data) {
+  if (data.error) { setStatus(data.error, true); return; }
+  setStatus('');
+  resultsEl.hidden = false;
+  $('chart').src = data.chart;
+  if (data.kind === 'text') {
+    $('resultTitle').textContent = '文字「' + data.query + '」→ 最像的 5 行';
+  } else {
+    $('resultTitle').textContent = '图片（' + data.query + '）→ 最像的 5 条文字';
+  }
+  hitsEl.innerHTML = data.hits.map((h) => `
+    <article class="hit ${h.rank === 1 ? 'first' : ''}">
+      <div class="thumb">
+        <img src="${h.image}" alt="${esc(h.row)}" loading="lazy">
+        <div class="rank">#${h.rank}</div>
+        <div class="score">${h.score.toFixed(3)}</div>
+      </div>
+      <div class="meta">
+        <div class="rowno">${h.row} · ${h.index}</div>
+        <div class="cap">${esc(h.caption)}</div>
+        <div class="head">${esc(h.headline)}</div>
+        <a href="${esc(h.url)}" target="_blank" rel="noopener">source ↗</a>
+      </div>
+    </article>`).join('');
+  resultsEl.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+async function post(url, formData) {
+  const r = await fetch(url, {method: 'POST', body: formData});
+  return r.json();
+}
+
+$('textForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = $('q').value.trim();
+  if (!q) { setStatus('先输入一句英文，比如 a panda', true); return; }
+  $('textBtn').disabled = true;
+  setStatus('编码查询、跟 10 行比对中……');
+  try {
+    const fd = new FormData(); fd.append('query', q);
+    show(await post('/api/text', fd));
+  } catch (err) {
+    setStatus('请求失败：' + err, true);
+  } finally {
+    $('textBtn').disabled = false;
+  }
+});
+
+document.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+  $('q').value = b.dataset.q;
+  $('textForm').requestSubmit();
+}));
+
+$('imageForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = $('file').files[0];
+  if (!f) { setStatus('先选一张图片', true); return; }
+  $('imageBtn').disabled = true;
+  setStatus('读取图片、编码、跟 10 条文字比对中……');
+  try {
+    const fd = new FormData(); fd.append('file', f);
+    show(await post('/api/image', fd));
+  } catch (err) {
+    setStatus('请求失败：' + err, true);
+  } finally {
+    $('imageBtn').disabled = false;
+  }
+});
+
+async function pick(index) {
+  setStatus('用图库里的第 ' + (index + 1) + ' 张图搜文字……');
+  try {
+    const fd = new FormData(); fd.append('index', index);
+    show(await post('/api/image_index', fd));
+  } catch (err) {
+    setStatus('请求失败：' + err, true);
+  }
+}
+
+fetch('/api/gallery').then((r) => r.json()).then((rows) => {
+  $('strip').innerHTML = rows.map((r) => `
+    <div class="thumb-sm" title="${esc(r.caption)}" data-i="${r.index}">
+      <img src="${r.image}" alt="${r.row}" loading="lazy"><span>${r.row}</span>
+    </div>`).join('');
+  document.querySelectorAll('.thumb-sm').forEach((t) =>
+    t.addEventListener('click', () => pick(Number(t.dataset.i))));
+});
+</script>
+</body>
+</html>
